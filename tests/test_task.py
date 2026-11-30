@@ -886,7 +886,7 @@ class TaskGraphTests(unittest.TestCase):
                 target_path_list=[1],
                 task_name='_create_list_on_disk')
         expected_message = (
-            "Values passed to target_path_list are not strings")
+            "path must be a string or pathlib.PurePath")
         actual_message = str(cm.exception)
         self.assertTrue(expected_message in actual_message, actual_message)
 
@@ -1100,8 +1100,8 @@ class TaskGraphTests(unittest.TestCase):
 
     def test_filter_non_files(self):
         """TaskGraph: test internal filter non-files function."""
-        from taskgraph.Task import _filter_non_files
-        from taskgraph.Task import _normalize_path
+        from taskgraph.utils import _filter_non_files
+        from taskgraph.utils import _normalize_path
 
         # Test a passthrough
         test_dict = {
