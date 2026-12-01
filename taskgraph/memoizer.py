@@ -138,12 +138,6 @@ class TaskGraphMemoizer(BasicMemoizer):
             input parameter file stats change. False otherwise.
 
         """
-        print('is precalculated?')
-
-        print(task['func'], func)
-        print(task['args'], args)
-        print(target_path_list)
-
         try:
             # memoize func source code because it's likely we'll import
             # the same func many times and reflection is slow
@@ -191,8 +185,6 @@ class TaskGraphMemoizer(BasicMemoizer):
             'kwargs_clean': kwargs_clean,
             'source_code': source_code,
         }
-
-        print('task hash info:', task_hash_info)
 
         file_stat_list = []
         for target_path in target_path_list:
@@ -252,21 +244,14 @@ class TaskGraphMemoizer(BasicMemoizer):
             }
 
             picklable_info = obj_for_memo(reexecution_info)
-            import pprint
-            print('picklable:')
-            pprint.pprint(picklable_info)
-
             binary_reexecution_info = id_for_memo(picklable_info)
 
             hashsum = hashlib.md5(binary_reexecution_info).hexdigest()
             LOGGER.debug("Task {} has memoization hash {}".format(task['id'], hashsum))
             task['hashsum'] = hashsum
 
-            print('lookup table:', self.memo_lookup_table)
-
             checkpoint_dir = task['kwargs']['_taskgraph_task_info']['checkpoint_dir']
             if checkpoint_dir in self.memo_lookup_table:
-                print('yes', hashsum)
                 if hashsum in self.memo_lookup_table[checkpoint_dir]:
                     return True
                 else:
@@ -359,13 +344,11 @@ class TaskGraphMemoizer(BasicMemoizer):
         Returns:
             - memoized_lookup_table (dict)
         """
-        print('load checkpoints')
         memo_lookup_table = {}
 
         for checkpoint_dir in checkpointDirs:
             LOGGER.info("Loading checkpoints from {}".format(checkpoint_dir))
             checkpoint_file = os.path.join(checkpoint_dir, 'tasks.pkl')
-            print(checkpoint_file)
             try:
                 with open(checkpoint_file, 'rb') as f:
                     while True:
@@ -393,7 +376,6 @@ class TaskGraphMemoizer(BasicMemoizer):
 
             LOGGER.info("Completed loading checkpoint: {0} with {1} tasks".format(checkpoint_file,
                                                                                   len(memo_lookup_table.keys())))
-        print(memo_lookup_table)
         return memo_lookup_table
 
     def _update_memo(self, task: TaskRecord) -> None:
