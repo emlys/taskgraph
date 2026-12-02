@@ -9,6 +9,7 @@ import threading
 import time
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version
+import sys, traceback
 
 import parsl
 from parsl.concurrent import ParslPoolExecutor
@@ -495,8 +496,10 @@ class TaskGraph(object):
 
     def _terminate(self):
         """Immediately terminate remaining task graph computation."""
-        LOGGER.debug(
-            "Invoking terminate. already terminated? %s", self._terminated)
+        # print("terminate called; finalizing =", sys.is_finalizing(), flush=True)
+        # traceback.print_stack()
+        # LOGGER.debug(
+        #     "Invoking terminate. already terminated? %s", self._terminated)
         if self._terminated:
             return
         self.pool.shutdown()
@@ -505,7 +508,7 @@ class TaskGraph(object):
             # case we'll wrap it all up in a try/except
             self._terminated = True
 
-            LOGGER.debug('taskgraph terminated')
+            # LOGGER.debug('taskgraph terminated')
         except Exception:
             LOGGER.exception(
                 'ignoring an exception that occurred during _terminate')

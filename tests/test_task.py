@@ -40,8 +40,11 @@ class TaskGraphTests(unittest.TestCase):
     def tearDown(self):
         """Remove temporary directory."""
         try:
+            print('clean up')
             parsl.dfk().cleanup()
+            print('done clean up')
         except parsl.errors.NoDataFlowKernelError:
+            print('exc')
             pass
         try:
             shutil.rmtree(self.workspace_dir)
