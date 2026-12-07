@@ -18,6 +18,7 @@ class FileLogging(LogConfig):
 
     def initialize_logging(self, *, log_dir: pathlib.Path, log_name: str) -> Callable[[], None]:
 
+        print('initialize logging', log_dir, log_name)
         log_dir.mkdir(exist_ok=True, parents=True)
         filename = log_dir.joinpath(log_name + ".log")
 
