@@ -169,7 +169,7 @@ class TaskGraph(object):
         config.run_dir = self._taskgraph_cache_dir_path
         config.app_cache = True
         config.memoizer = TaskGraphMemoizer(checkpoint_mode='task_exit')
-        config.initialize_logging = FileLogging()
+        # config.initialize_logging = FileLogging()
         _DFK = parsl.load(config)
 
         _DFK.config.memoizer.add_checkpoint_dir(self._taskgraph_cache_dir_path)
