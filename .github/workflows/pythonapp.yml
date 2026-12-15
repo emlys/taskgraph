@@ -43,7 +43,7 @@ jobs:
 
       - name: Run tests
         run: |
-          tox
+          pytest -s tests
 
       - name: Upload logs
         if: ${{ always() }}
