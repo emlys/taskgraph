@@ -43,6 +43,7 @@ jobs:
 
       - name: Run tests
         run: |
+          pip install .
           pytest -s tests
 
       - name: Upload logs
