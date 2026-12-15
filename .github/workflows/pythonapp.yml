@@ -44,3 +44,11 @@ jobs:
       - name: Run tests
         run: |
           tox
+
+      - name: Upload logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: workspace_dir
+          path: |
+            tests/workspace_dir
