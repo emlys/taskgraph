@@ -351,7 +351,6 @@ class TaskGraph(object):
 
             target_path_list = [_normalize_path(path) for path in target_path_list]
             hash = get_task_hash(func, args, kwargs, target_path_list)
-            print('hash:', hash, list(self._task_hash_map.keys()), (hash in self._task_hash_map))
 
             # it may be this task was already created in an earlier call,
             # use that object in its place
@@ -391,7 +390,6 @@ class TaskGraph(object):
                 executor_label=self.executor_label)
 
             self._task_hash_map[hash] = new_task
-            print('keys:', list(self._task_hash_map.keys()))
             return new_task
 
         except Exception:
@@ -496,8 +494,6 @@ class TaskGraph(object):
 
     def _terminate(self):
         """Immediately terminate remaining task graph computation."""
-        # print("terminate called; finalizing =", sys.is_finalizing(), flush=True)
-        # traceback.print_stack()
         # LOGGER.debug(
         #     "Invoking terminate. already terminated? %s", self._terminated)
         if self._terminated:
@@ -592,7 +588,6 @@ class Task(object):
         # These are used to store and later access the result of the call.
         self._result = None
 
-        print('executor label', executor_label)
         parsl_resource_specification = {}
         if executor_label == 'htex':
             parsl_resource_specification['priority'] = priority
