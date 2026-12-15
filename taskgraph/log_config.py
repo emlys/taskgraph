@@ -17,10 +17,8 @@ class FileLogging(LogConfig):
         self.level = level
 
     def initialize_logging(self, *, log_dir: pathlib.Path, log_name: str) -> Callable[[], None]:
-
-        print('initialize logging', log_dir, log_name)
         log_dir.mkdir(exist_ok=True, parents=True)
-        filename = log_dir.joinpath(log_name + ".log")
+        filename = log_dir.joinpath(log_name + ".log").as_posix()
 
         handler = logging.FileHandler(filename)
         handler.setLevel(self.level)
