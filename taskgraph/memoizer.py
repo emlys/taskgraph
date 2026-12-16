@@ -5,12 +5,10 @@ import logging.handlers
 import os
 import pathlib
 import pickle
-import pprint
-import threading
 import types
 from concurrent.futures import Future
 from functools import lru_cache
-from typing import Any, Dict, List, Literal, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from parsl.dataflow.taskrecord import TaskRecord
 from parsl.errors import ConfigurationError
@@ -19,16 +17,23 @@ from parsl.utils import get_all_checkpoints
 from parsl.dataflow.memoization import BasicMemoizer, id_for_memo
 from parsl.dataflow.memoization import CheckpointCommand
 from parsl.dataflow.errors import BadCheckpoint
-from .utils import _filter_non_files, _get_file_stats, \
-    _normalize_path, get_task_hash_info, _scrub_task_args, get_file_hash
+from .utils import _filter_non_files
+from .utils import _normalize_path
+from .utils import _scrub_task_args
+from .utils import get_file_hash
 
 LOGGER = logging.getLogger(__name__)
 _VALID_PATH_TYPES = (str, pathlib.PurePath)
 FUNC_SOURCE_MAP = {}
 
 
-def obj_for_memo(obj: object, output_ref: bool = False) -> bytes:
+def obj_for_memo(obj: object, output_ref: bool = False) -> object:
+    """Return a picklable representation of an object that will be used to
+    identify it for memoization.
 
+    Similar to parsl's `id_for_memo`, except it does not pickle the returned
+    value. This way we can pickle it just once at the end.
+    """
     if isinstance(obj, list):
         if type(obj) is not list:
             raise ValueError("id_for_memo_list cannot work on subclasses of list")
@@ -53,48 +58,40 @@ def obj_for_memo(obj: object, output_ref: bool = False) -> bytes:
             for k in sorted(obj.keys())}
 
     if isinstance(obj, types.FunctionType):
-        return ["types.FunctionType", obj.__name__, obj.__module__]
+        try:
+            # memoize func source code because it's likely we'll import
+            # the same func many times and reflection is slow
+            if obj not in FUNC_SOURCE_MAP:
+                FUNC_SOURCE_MAP[obj] = inspect.getsource(obj)
+            source_code = FUNC_SOURCE_MAP[obj]
+        except (IOError, TypeError):
+            # many reasons for this, for example, frozen Python code won't
+            # have source code, so just leave blank
+            source_code = ''
+        return ["types.FunctionType", obj.__name__, obj.__module__, source_code]
 
     return obj
 
 
 @id_for_memo.register(object)
 def id_for_memo(obj: object, output_ref: bool = False) -> bytes:
+    """Override parsl's default memoization id logic for all types.
+
+    The reason for registering this for all objects, rather than overriding
+    `id_for_memo` for individual types, is that I wanted the serialized
+    representation to be pickled just once (which happens in this function).
+    parsl's default `id_for_memo` implementations make recursive calls,
+    and so parts of the final return value have been pickled an unknown number
+    of times, which gets confusing.
+    """
     return pickle.dumps(obj_for_memo(obj))
-
-
-# # overwrite parsl's default function serializer to include the source code
-# #
-# # the LRU cache decorator must be applied closer to the id_for_memo_function call
-# # that the .register() call, so that the cache-decorated version is registered.
-# @id_for_memo.register(types.FunctionType)
-# @lru_cache()
-# def id_for_memo_function(f: types.FunctionType, output_ref: bool = False) -> bytes:
-#     """Checkpoint a function based on its name, module, and source code."""
-#     try:
-#         # memoize func source code because it's likely we'll import
-#         # the same func many times and reflection is slow
-#         if f not in FUNC_SOURCE_MAP:
-#             FUNC_SOURCE_MAP[f] = inspect.getsource(f)
-#         source_code = FUNC_SOURCE_MAP[f]
-#     except (IOError, TypeError):
-#         # many reasons for this, for example, frozen Python code won't
-#         # have source code, so just leave blank
-#         source_code = ''
-#     return pickle.dumps(["types.FunctionType", f.__name__, f.__module__, source_code])
-
-
-# @id_for_memo.register(str)
-# @id_for_memo.register(pathlib.PurePath)
-# def id_for_memo_path(p, output_ref: bool = False) -> bytes:
-#     return _normalize_path(p)
 
 
 class TaskGraphMemoizer(BasicMemoizer):
     """Memoizer is responsible for ensuring that identical work is not repeated.
 
-    When a task is repeated, i.e., the same function is called with the same exact arguments, the
-    result from a previous execution is reused. `wiki <https://en.wikipedia.org/wiki/Memoization>`_
+    When a task is repeated, i.e., the same function is called with the same
+    exact arguments, the result from a previous execution is reused.
 
     The memoizer implementation here does not collapse duplicate calls
     at call time, but works **only** when the result of a previous
@@ -179,17 +176,11 @@ class TaskGraphMemoizer(BasicMemoizer):
                     "when calculating whether inputs have been changed "
                     "on a successive run.", key, arg, scrubbed_value)
 
-        task_hash_info = {
-            'func_name': getattr(task['func'], '__name__', ''),
-            'args_clean': args_clean,
-            'kwargs_clean': kwargs_clean,
-            'source_code': source_code,
-        }
-
         file_stat_list = []
         for target_path in target_path_list:
             if not os.path.exists(_normalize_path(target_path)):
-                LOGGER.debug(f'Could not create a hash because {target_path} does not exist.')
+                LOGGER.debug(f'Could not create a hash because {target_path} '
+                             'does not exist.')
                 return False
             file_stat_list.append(get_file_hash(
                 target_path,
