@@ -115,7 +115,6 @@ class TaskGraphMemoizer(BasicMemoizer):
 
     When a task is ready for launch, i.e., all of its arguments
     have resolved, we add its hash to the task datastructure.
-
     """
 
     hash_algorithm: str = 'sizetimestamp'
@@ -127,11 +126,7 @@ class TaskGraphMemoizer(BasicMemoizer):
 
 
         Returns:
-            True if the Task's target paths exist in the same state as the
-            last recorded run at the time this function is called. It is
-            possible this value could change without running the Task if
-            input parameter file stats change. False otherwise.
-
+            hashsum representing the task, or None if one cannot be computed.
         """
         try:
             # memoize func source code because it's likely we'll import
@@ -273,15 +268,23 @@ class TaskGraphMemoizer(BasicMemoizer):
         checkpoint_dir = task['kwargs']['_taskgraph_task_info']['checkpoint_dir']
         if checkpoint_dir in self.memo_lookup_table:
             if hashsum in self.memo_lookup_table[checkpoint_dir]:
-                LOGGER.info("Task %s using result from cache", task_id)
+                LOGGER.info(f"Task {task_id} using result from cache")
                 return self.memo_lookup_table[checkpoint_dir][task['hashsum']]
             else:
-                LOGGER.info("Task %s had no result in cache", task_id)
+                LOGGER.info(f"Task {task_id} had no result in cache")
                 return
         else:
             LOGGER.info('task checkpoint dir has not been loaded')
 
     def add_checkpoint_dir(self, checkpoint_dir):
+        """Load a checkpoint directory into the memoization lookup table.
+
+        Args:
+            checkpoint_dir (str): directory path to load
+
+        Returns:
+            None
+        """
         self.memo_lookup_table[checkpoint_dir] = self.load_checkpoints(
             get_all_checkpoints(checkpoint_dir))
 
@@ -291,7 +294,10 @@ class TaskGraphMemoizer(BasicMemoizer):
         hashsum with the completed (by success or failure) AppFuture.
 
         Args:
-             - task (TaskRecord) : A task record from dfk.tasks
+            task (TaskRecord) : A task record from dfk.tasks
+
+        Returns:
+            None
         """
         task_id = task['id']
         hashsum = self.hashsum(
@@ -319,46 +325,3 @@ class TaskGraphMemoizer(BasicMemoizer):
         else:
             LOGGER.debug(f"Storing app cache entry {task['hashsum']} with result from task {task_id}")
         self.memo_lookup_table[checkpoint_dir][task['hashsum']] = task['app_fu']
-
-    def _checkpoint_these_tasks(self, checkpoint_queue: List[CheckpointCommand]) -> None:
-        """Play a sequence of CheckpointCommands into a checkpoint file.
-
-        The checkpoint lock must be held when invoking this method.
-        """
-
-        # This checks that the lock is held, at least, but does not check that
-        # it is held by the current thread - threading.Lock does not have a
-        # concept of locking thread for threading.Lock.
-        assert self._checkpoint_lock.locked(), "checkpoint system should be locked"
-
-        count = 0
-
-        for cc in checkpoint_queue:
-            if cc.exception is None:
-                checkpoint_dir = pathlib.Path(cc.task_record['kwargs'][
-                    '_taskgraph_task_info']['checkpoint_dir']
-                ) / 'all_runs' / 'checkpoint'
-                if not os.path.exists(checkpoint_dir):
-                    os.makedirs(checkpoint_dir, exist_ok=True)
-                checkpoint_filepath = checkpoint_dir / 'tasks.pkl'
-                with open(checkpoint_filepath, 'ab') as f:
-                    hashsum = cc.task_record['hashsum']
-                    if not hashsum:
-                        continue
-                    t = {'hash': hashsum, 'exception': None, 'result': cc.result}
-
-                    # We are using pickle here since pickle dumps to a file in 'ab'
-                    # mode behave like a incremental log.
-                    pickle.dump(t, f)
-                    count += 1
-                    LOGGER.debug("Task %s checkpointed", cc.task_record['id'])
-
-        self.checkpointed_tasks += count
-
-        if count == 0:
-            if self.checkpointed_tasks == 0:
-                LOGGER.warning("No tasks checkpointed so far in this run. Please ensure caching is enabled")
-            else:
-                LOGGER.debug("No tasks checkpointed in this pass.")
-        else:
-            LOGGER.info("Done checkpointing {} tasks".format(count))

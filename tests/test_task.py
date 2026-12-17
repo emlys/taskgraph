@@ -367,8 +367,7 @@ class TaskGraphTests(unittest.TestCase):
 
     def test_broken_task_chain(self):
         """TaskGraph: test dependent tasks fail on ancestor fail."""
-        workspace_dir = 'tests/workspace_dir'
-        task_graph = taskgraph.TaskGraph(workspace_dir, 4)
+        task_graph = taskgraph.TaskGraph(self.workspace_dir, 4)
         value = 5
         list_len = 1000
         target_path = os.path.join(
